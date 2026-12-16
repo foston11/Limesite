@@ -68,3 +68,12 @@ export const runtime = {
   isTouch: false,
   ready: false,
 };
+
+/** Direct-manipulation state: written by pointer input, read by WebGL and DOM each frame. */
+export const fx = {
+  down: false,
+  press: 0, // smoothed 0..1 while the pointer is held
+  kick: 0, // decaying impulse from clicks
+  spinV: 0, // drag angular velocity (rad/s)
+  spin: 0, // accumulated drag rotation
+};

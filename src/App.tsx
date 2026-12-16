@@ -1,26 +1,17 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig } from 'motion/react';
 import { gsap } from './lib/scroll';
-import { startSmoothScroll, lockScroll, scrollToPx } from './lib/scroll';
+import { startSmoothScroll, lockScroll } from './lib/scroll';
 import { installPointer, installViewportUnit } from './lib/env';
+import { installInteractions } from './lib/interact';
 import { buildChoreography } from './lib/choreography';
-import { SECTIONS, type SectionId, SCROLL_VH } from './lib/layout';
+import { SECTIONS } from './lib/layout';
 import { stage, runtime } from './lib/stage';
 import { HeroBack, MaterialCopy, LiquidCopy, SculpturesCopy, FinaleCopy, FinaleBack } from './sections/Scenes';
-import Nav from './ui/Nav';
+import Cursor from './ui/Cursor';
 import Preloader from './ui/Preloader';
 
 const Experience = lazy(() => import('./gl/Experience'));
-
-/** Where each nav destination lands on the score (vh of scroll). */
-const ANCHOR: Record<SectionId, number> = { hero: 0, material: 175, liquid: 420, sculptures: 740, finale: SCROLL_VH };
-const ACTIVE_FROM: [SectionId, number][] = [
-  ['finale', 1150],
-  ['sculptures', 680],
-  ['liquid', 340],
-  ['material', 90],
-  ['hero', 0],
-];
 
 function hasWebGL() {
   try {
@@ -31,29 +22,24 @@ function hasWebGL() {
   }
 }
 
-function vhPx() {
-  const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vh'));
-  return Number.isFinite(v) && v > 0 ? v : window.innerHeight / 100;
-}
-
 export default function App() {
   const [webgl] = useState(hasWebGL);
   const [fonts, setFonts] = useState(false);
   const [glReady, setGlReady] = useState(!webgl);
   const [loaded, setLoaded] = useState(false);
-  const [active, setActive] = useState<SectionId>('hero');
-  const activeRef = useRef<SectionId>('hero');
 
   // environment plumbing
   useEffect(() => {
     const offVh = installViewportUnit();
     const offPointer = installPointer();
+    const offInteract = installInteractions();
     const offScroll = startSmoothScroll();
     lockScroll(true);
     document.fonts.ready.then(() => setFonts(true));
     return () => {
       offVh();
       offPointer();
+      offInteract();
       offScroll();
       lockScroll(false);
     };
@@ -79,13 +65,7 @@ export default function App() {
   // build the master score once type metrics are final
   useEffect(() => {
     if (!fonts) return;
-    return buildChoreography((vh) => {
-      const next = ACTIVE_FROM.find(([, from]) => vh >= from)![0];
-      if (next !== activeRef.current) {
-        activeRef.current = next;
-        setActive(next);
-      }
-    });
+    return buildChoreography(() => {});
   }, [fonts]);
 
   // opening: sculpture condenses, the wordmark rises, then scroll is released
@@ -113,8 +93,6 @@ export default function App() {
   }, []);
   const onLoaderDone = useCallback(() => setLoaded(true), []);
 
-  const go = useCallback((id: SectionId) => scrollToPx(ANCHOR[id] * vhPx()), []);
-
   const target = (fonts ? 45 : 15) + (glReady ? 55 : 0);
 
   return (
@@ -138,7 +116,7 @@ export default function App() {
         <FinaleCopy />
       </div>
 
-      <Nav active={active} onGo={go} visible={loaded} />
+      <Cursor />
       <div className="grain" aria-hidden />
 
       <main className="track">

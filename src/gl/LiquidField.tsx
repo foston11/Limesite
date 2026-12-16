@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { studioEnv } from './glsl/chunks';
 import { shared } from './chromeMaterial';
-import { stage, pointer } from '../lib/stage';
+import { stage, pointer, fx } from '../lib/stage';
 
 /**
  * Scene 03: a full-screen raymarched field of liquid chrome.
@@ -254,7 +254,7 @@ export default function LiquidField({ lowPower }: { lowPower: boolean }) {
     u.uAspect.value = aspect;
     u.uFit.value = aspect < 1.25 ? 1 + (1.25 - aspect) * 1.3 : 1;
     u.uRes.value.set(w, h);
-    (u.uPointer.value as THREE.Vector2).set(pointer.x, pointer.y);
+    (u.uPointer.value as THREE.Vector2).set(pointer.x * (1 + fx.press * 1.6 + fx.kick), pointer.y * (1 + fx.press * 1.6 + fx.kick));
 
     const prev = gl.getRenderTarget();
     gl.setRenderTarget(target);

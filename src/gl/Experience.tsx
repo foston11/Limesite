@@ -4,7 +4,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { shared } from './chromeMaterial';
 import { MainSculpture, Gallery } from './Sculptures';
 import LiquidField from './LiquidField';
-import { stage, pointer, runtime } from '../lib/stage';
+import { stage, pointer, runtime, fx } from '../lib/stage';
 
 const lowPower =
   typeof window !== 'undefined' &&
@@ -19,7 +19,11 @@ function Driver() {
     const k = 1 - Math.pow(0.0025, d);
     pointer.x += (pointer.tx - pointer.x) * k;
     pointer.y += (pointer.ty - pointer.y) * k;
-    shared.uEnv.value = stage.env;
+    fx.press += ((fx.down ? 1 : 0) - fx.press) * (1 - Math.pow(0.02, d));
+    fx.kick *= Math.pow(0.18, d);
+    fx.spin += fx.spinV * d;
+    fx.spinV *= Math.pow(0.12, d);
+    shared.uEnv.value = stage.env + fx.press * 0.25;
     shared.uEnvRot.value = stage.envRot + shared.uTime.value * 0.03 + pointer.x * 0.12;
     shared.uExposure.value = stage.exposure;
   }, -2);
