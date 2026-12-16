@@ -24,10 +24,9 @@ export function buildChoreography(onProgress: (vh: number) => void) {
     yPercent: (i: number) => -40 - Math.abs(i - 2.5) * 18,
     opacity: 0,
     duration: 70,
-    ease: 'power2.in',
-    stagger: { each: 3, from: 'center' },
+    ease: 'power2.inOut',
+    stagger: { each: 4, from: 'center' },
   }, 5);
-  tl.fromTo(qa('[data-hero-meta]'), { autoAlpha: 1, y: 0 }, { autoAlpha: 0, y: -10, duration: 30, ease: 'power2.in', immediateRender: false }, 0);
   tl.to(S, { glowY: 40, duration: 100, ease: sine }, 0);
 
   /* -------------------------------------------------- 02 THE MATERIAL */
@@ -39,14 +38,10 @@ export function buildChoreography(onProgress: (vh: number) => void) {
   revealIn(tl, q('[data-m-label]'), 92, { dur: 20 });
   revealIn(tl, q('[data-m-h1]'), 98, { dur: 30, each: 1 });
   revealIn(tl, q('[data-m-h2]'), 112, { dur: 30, each: 1 });
-  fadeIn(tl, q('[data-m-rule]'), 140, 30, 0);
-  revealIn(tl, q('[data-m-body]'), 140, { type: 'words', dur: 30, each: 0.6 });
-  qa('[data-m-spec]').forEach((el, i) => fadeIn(tl, el, 185 + i * 14, 20, 18));
 
   revealOut(tl, q('[data-m-label]'), 262, { dur: 14 });
   revealOut(tl, q('[data-m-h1]'), 266, { dur: 16 });
   revealOut(tl, q('[data-m-h2]'), 272, { dur: 16 });
-  fadeOut(tl, [q('[data-m-rule]')!, q('[data-m-body]')!, ...qa('[data-m-spec]')], 262, 22);
 
   /* -------------------------------------------------- 02 -> 03 hand-off */
   tl.to(S, { camX: 0, camY: 0, camZ: 6, lookX: 0, lookY: 0, roll: 0, duration: 90, ease: io }, 272);
@@ -74,9 +69,7 @@ export function buildChoreography(onProgress: (vh: number) => void) {
   phases.forEach((el, i) => {
     const [a, b] = phaseWin[i];
     revealIn(tl, el.querySelector('[data-p-title]'), a, { dur: 22 });
-    fadeIn(tl, el.querySelector('[data-p-body]'), a + 8, 20, 12);
     revealOut(tl, el.querySelector('[data-p-title]'), b, { dur: 14 });
-    fadeOut(tl, el.querySelector('[data-p-body]'), b, 14);
     tl.to(`[data-l-tick="${i}"]`, { scaleX: 1, duration: b - a, ease: 'none' }, a);
   });
   revealOut(tl, q('[data-l-label]'), 628, { dur: 14 });
@@ -100,14 +93,8 @@ export function buildChoreography(onProgress: (vh: number) => void) {
     const [a, b] = holds[i];
     revealIn(tl, el.querySelector('[data-pc-index]'), a, { dur: 18 });
     revealIn(tl, el.querySelector('[data-pc-name]'), a + 4, { dur: 30, each: 1.4 });
-    fadeIn(tl, el.querySelector('[data-pc-rule]'), a + 12, 24, 0);
-    revealIn(tl, el.querySelector('[data-pc-body]'), a + 14, { type: 'words', dur: 26, each: 0.5 });
-    fadeIn(tl, el.querySelector('[data-pc-spec]'), a + 22, 20, 10);
-    {
-      revealOut(tl, el.querySelector('[data-pc-index]'), b, { dur: 12 });
-      revealOut(tl, el.querySelector('[data-pc-name]'), b + 2, { dur: 14 });
-      fadeOut(tl, [el.querySelector('[data-pc-rule]')!, el.querySelector('[data-pc-body]')!, el.querySelector('[data-pc-spec]')!], b, 16);
-    }
+    revealOut(tl, el.querySelector('[data-pc-index]'), b, { dur: 18 });
+    revealOut(tl, el.querySelector('[data-pc-name]'), b + 2, { dur: 22 });
     tl.to('[data-s-count-n]', { yPercent: -25 * i, duration: 30, ease: io }, a - 30);
     // travel to the next piece, with a soft dolly breath between
     if (i < pieces.length - 1) {
@@ -141,7 +128,6 @@ export function buildChoreography(onProgress: (vh: number) => void) {
   revealOut(tl, q('[data-f-h2]'), 1270, { dur: 14 });
 
   revealIn(tl, q('[data-final-mark]'), 1322, { dur: 34, each: 2.2, from: 'center' });
-  fadeIn(tl, qa('[data-final-meta]'), 1345, 20, 10);
 
   tl.set({}, {}, SCROLL_VH);
 
@@ -149,7 +135,7 @@ export function buildChoreography(onProgress: (vh: number) => void) {
     start: 0,
     end: 'max',
     animation: tl,
-    scrub: true,
+    scrub: 1.8,
     onUpdate: (self) => onProgress(self.progress * SCROLL_VH),
   });
   onProgress(0);

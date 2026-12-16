@@ -19,7 +19,7 @@ export function startSmoothScroll() {
     return () => {};
   }
 
-  lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.9, touchMultiplier: 1.4 });
+  lenis = new Lenis({ lerp: 0.05, wheelMultiplier: 0.75, touchMultiplier: 1.2 });
   lenis.on('scroll', ScrollTrigger.update);
   const raf = (time: number) => lenis?.raf(time * 1000);
   gsap.ticker.add(raf);
@@ -42,7 +42,7 @@ export function lockScroll(locked: boolean) {
 /** Scroll to an absolute offset in px (smooth unless reduced motion). */
 export function scrollToPx(y: number) {
   if (lenis) {
-    lenis.scrollTo(y, { duration: 2.4, easing: (t) => 1 - Math.pow(1 - t, 4) });
+    lenis.scrollTo(y, { duration: 3.4, easing: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2) });
   } else {
     window.scrollTo({ top: y, behavior: runtime.reducedMotion ? 'auto' : 'smooth' });
   }

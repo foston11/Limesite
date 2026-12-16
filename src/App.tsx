@@ -6,7 +6,7 @@ import { installPointer, installViewportUnit } from './lib/env';
 import { buildChoreography } from './lib/choreography';
 import { SECTIONS, type SectionId, SCROLL_VH } from './lib/layout';
 import { stage, runtime } from './lib/stage';
-import { HeroBack, HeroCopy, MaterialCopy, LiquidCopy, SculpturesCopy, FinaleCopy, FinaleBack } from './sections/Scenes';
+import { HeroBack, MaterialCopy, LiquidCopy, SculpturesCopy, FinaleCopy, FinaleBack } from './sections/Scenes';
 import Nav from './ui/Nav';
 import Preloader from './ui/Preloader';
 
@@ -42,7 +42,6 @@ export default function App() {
   const [glReady, setGlReady] = useState(!webgl);
   const [loaded, setLoaded] = useState(false);
   const [active, setActive] = useState<SectionId>('hero');
-  const progressRef = useRef<HTMLElement>(null);
   const activeRef = useRef<SectionId>('hero');
 
   // environment plumbing
@@ -81,7 +80,6 @@ export default function App() {
   useEffect(() => {
     if (!fonts) return;
     return buildChoreography((vh) => {
-      if (progressRef.current) progressRef.current.style.transform = `scaleY(${(vh / SCROLL_VH).toFixed(4)})`;
       const next = ACTIVE_FROM.find(([, from]) => vh >= from)![0];
       if (next !== activeRef.current) {
         activeRef.current = next;
@@ -95,16 +93,15 @@ export default function App() {
     if (!loaded) return;
     const rm = runtime.reducedMotion;
     const tl = gsap.timeline();
-    tl.to(stage, { intro: 1, duration: rm ? 0.8 : 3.2, ease: 'expo.out' }, 0.05);
+    tl.to(stage, { intro: 1, duration: rm ? 0.8 : 4.5, ease: 'power3.out' }, 0.05);
     tl.set('[data-hero-title]', { autoAlpha: 1 }, 0);
     tl.fromTo(
       '[data-hero-title] .sc',
-      rm ? { opacity: 0 } : { yPercent: 118, rotate: 8, opacity: 0 },
-      { yPercent: 0, rotate: 0, opacity: 1, duration: rm ? 0.6 : 1.9, ease: 'expo.out', stagger: { each: 0.07, from: 'center' } },
-      0.25,
+      rm ? { opacity: 0 } : { yPercent: 60, opacity: 0 },
+      { yPercent: 0, opacity: 1, duration: rm ? 0.6 : 2.8, ease: 'power3.out', stagger: { each: 0.14, from: 'center' } },
+      0.4,
     );
-    tl.fromTo('[data-hero-meta]', { autoAlpha: 0 }, { autoAlpha: 1, duration: 1.2, ease: 'power2.out', stagger: 0.08 }, 0.9);
-    tl.call(() => lockScroll(false), [], 1.1);
+    tl.call(() => lockScroll(false), [], 2.2);
     return () => {
       tl.kill();
     };
@@ -135,17 +132,13 @@ export default function App() {
       )}
 
       <div className="copy">
-        <HeroCopy onScrollCue={() => go('material')} />
         <MaterialCopy />
         <LiquidCopy />
         <SculpturesCopy />
-        <FinaleCopy onRestart={() => go('hero')} />
+        <FinaleCopy />
       </div>
 
       <Nav active={active} onGo={go} visible={loaded} />
-      <div className="progress" aria-hidden>
-        <i ref={progressRef} />
-      </div>
       <div className="grain" aria-hidden />
 
       <main className="track">

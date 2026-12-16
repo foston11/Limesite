@@ -45,13 +45,12 @@ export function revealIn(tl: gsap.core.Timeline, el: Element | null, at: number,
   tl.set(el, { autoAlpha: 1 }, at);
   tl.fromTo(
     parts,
-    rm ? { opacity: 0 } : { yPercent: 115, rotate: 7, opacity: 0 },
+    rm ? { opacity: 0 } : { yPercent: 70, opacity: 0 },
     {
       yPercent: 0,
-      rotate: 0,
       opacity: 1,
-      duration: o.dur ?? 26,
-      ease: 'expo.out',
+      duration: o.dur ?? 40,
+      ease: 'power3.out',
       stagger: { each: o.each ?? (o.type === 'words' ? 0.9 : 0.6), from: o.from ?? 'start' },
       immediateRender: true,
     },
@@ -68,7 +67,7 @@ export function revealOut(tl: gsap.core.Timeline, el: Element | null, at: number
   const each = o.each ?? (o.type === 'words' ? 0.5 : 0.35);
   tl.to(
     parts,
-    rm ? { opacity: 0, duration: dur } : { yPercent: -115, rotate: -4, opacity: 0, duration: dur, ease: 'power2.in', stagger: { each, from: o.from ?? 'start' } },
+    rm ? { opacity: 0, duration: dur } : { yPercent: -60, opacity: 0, duration: dur, ease: 'power2.inOut', stagger: { each, from: o.from ?? 'start' } },
     at,
   );
   tl.set(el, { autoAlpha: 0 }, at + dur + each * parts.length);
@@ -77,10 +76,10 @@ export function revealOut(tl: gsap.core.Timeline, el: Element | null, at: number
 /** Simple fade/drift for small UI labels and rules. */
 export function fadeIn(tl: gsap.core.Timeline, el: Element | Element[] | null, at: number, dur = 16, y = 14) {
   if (!el) return;
-  tl.fromTo(el, { autoAlpha: 0, y: runtime.reducedMotion ? 0 : y }, { autoAlpha: 1, y: 0, duration: dur, ease: 'power3.out', immediateRender: true }, at);
+  tl.fromTo(el, { autoAlpha: 0, y: runtime.reducedMotion ? 0 : y }, { autoAlpha: 1, y: 0, duration: dur, ease: 'power2.out', immediateRender: true }, at);
 }
 
 export function fadeOut(tl: gsap.core.Timeline, el: Element | Element[] | null, at: number, dur = 14, y = -10) {
   if (!el) return;
-  tl.to(el, { autoAlpha: 0, y: runtime.reducedMotion ? 0 : y, duration: dur, ease: 'power2.in' }, at);
+  tl.to(el, { autoAlpha: 0, y: runtime.reducedMotion ? 0 : y, duration: dur, ease: 'power2.inOut' }, at);
 }
