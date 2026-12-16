@@ -4,6 +4,10 @@ export function detectEnvironment() {
   const rm = window.matchMedia('(prefers-reduced-motion: reduce)');
   runtime.reducedMotion = rm.matches;
   runtime.isTouch = window.matchMedia('(hover: none), (pointer: coarse)').matches;
+  runtime.lowPower =
+    window.matchMedia('(pointer: coarse)').matches ||
+    (navigator.hardwareConcurrency ?? 8) <= 4 ||
+    Math.min(window.innerWidth, window.innerHeight) < 600;
   rm.addEventListener?.('change', (e) => {
     runtime.reducedMotion = e.matches;
   });
@@ -40,9 +44,11 @@ export function installPointer() {
     pointer.ty = 0;
   };
   window.addEventListener('pointermove', onMove, { passive: true });
+  window.addEventListener('pointerdown', onMove, { passive: true });
   document.addEventListener('pointerleave', onLeave);
   return () => {
     window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerdown', onMove);
     document.removeEventListener('pointerleave', onLeave);
   };
 }

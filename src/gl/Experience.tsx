@@ -1,21 +1,22 @@
-import { useEffect, useRef } from 'react';
+import { Suspense, use, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { shared } from './chromeMaterial';
-import { MainSculpture, Gallery } from './Sculptures';
-import LiquidField from './LiquidField';
+import { loadAssets } from './assets';
+import { citrus, makeDroplet } from './citrus';
+import HeroLime from './HeroLime';
+import Halves from './Halves';
+import CitrusWorld from './CitrusWorld';
+import { Lights, Dust } from './Atmosphere';
 import { stage, pointer, runtime, fx } from '../lib/stage';
 
-const lowPower =
-  typeof window !== 'undefined' &&
-  (window.matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency ?? 8) <= 4);
+const assets = loadAssets();
 
 /** Advances shared uniforms and smooths the pointer. Runs first each frame. */
 function Driver() {
   useFrame((_, dt) => {
-    const d = Math.min(dt, 1 / 20); // avoid jumps after tab switches
-    const speed = runtime.reducedMotion ? 0.2 : 1;
-    shared.uTime.value += d * speed;
+    const d = Math.min(dt, 1 / 20);
+    citrus.uTime.value += d;
+    citrus.uPulpGlow.value = stage.pulpGlow;
     const k = 1 - Math.pow(0.0025, d);
     pointer.x += (pointer.tx - pointer.x) * k;
     pointer.y += (pointer.ty - pointer.y) * k;
@@ -23,30 +24,28 @@ function Driver() {
     fx.kick *= Math.pow(0.18, d);
     fx.spin += fx.spinV * d;
     fx.spinV *= Math.pow(0.12, d);
-    shared.uEnv.value = stage.env + fx.press * 0.25;
-    shared.uEnvRot.value = stage.envRot + shared.uTime.value * 0.03 + pointer.x * 0.12;
-    shared.uExposure.value = stage.exposure;
   }, -2);
   return null;
 }
 
 /** Camera choreography: reads the stage, fits to aspect, adds parallax and damping. */
 function CameraRig() {
-  const camera = useThree((s) => s.camera);
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const size = useThree((s) => s.size);
   const pos = useRef(new THREE.Vector3(stage.camX, stage.camY, stage.camZ));
   const look = useRef(new THREE.Vector3());
   const first = useRef(true);
-  const tmp = useRef({ p: new THREE.Vector3(), l: new THREE.Vector3() });
+  const tmp = useMemo(() => ({ p: new THREE.Vector3(), l: new THREE.Vector3() }), []);
 
   useFrame((_, dt) => {
     const aspect = size.width / size.height;
-    const fit = aspect < 1.25 ? 1 + (1.25 - aspect) * 1.3 : 1;
-    const { p, l } = tmp.current;
+    // portrait screens: pull back so the fruit keeps its margins
+    const fit = aspect < 1.2 ? Math.pow(1.2 / aspect, 0.8) : 1;
+    runtime.fit = fit;
+    const { p, l } = tmp;
     l.set(stage.lookX, stage.lookY, stage.lookZ);
     p.set(stage.camX, stage.camY, stage.camZ).sub(l).multiplyScalar(fit).add(l);
-    // parallax
-    const par = runtime.reducedMotion ? 0.05 : 0.22;
+    const par = runtime.reducedMotion ? 0.03 : 0.16;
     p.x += pointer.x * par;
     p.y += pointer.y * par * 0.6;
 
@@ -55,12 +54,16 @@ function CameraRig() {
       look.current.copy(l);
       first.current = false;
     }
-    const k = 1 - Math.pow(0.0008, Math.min(dt, 0.05));
+    const k = 1 - Math.pow(0.002, Math.min(dt, 0.05));
     pos.current.lerp(p, k);
     look.current.lerp(l, k);
     camera.position.copy(pos.current);
     camera.lookAt(look.current);
     camera.rotateZ(stage.roll);
+    if (Math.abs(camera.fov - stage.fov) > 0.01) {
+      camera.fov = stage.fov;
+      camera.updateProjectionMatrix();
+    }
   }, -1);
   return null;
 }
@@ -68,19 +71,22 @@ function CameraRig() {
 /** Drops pixel ratio when the device can't hold frame rate. */
 function AdaptiveDpr({ max }: { max: number }) {
   const setDpr = useThree((s) => s.setDpr);
-  const acc = useRef({ t: 0, frames: 0, dpr: max });
+  const acc = useRef({ t: 0, frames: 0, dpr: max, warm: 0 });
   useFrame((_, dt) => {
     const a = acc.current;
+    if (!runtime.ready) return;
     a.t += dt;
     a.frames++;
     if (a.t >= 1.5) {
       const fps = a.frames / a.t;
-      if (fps < 48 && a.dpr > 0.85) {
-        a.dpr = Math.max(0.85, a.dpr - 0.2);
-        setDpr(a.dpr);
-      } else if (fps > 58 && a.dpr < max) {
-        a.dpr = Math.min(max, a.dpr + 0.1);
-        setDpr(a.dpr);
+      if (a.warm++ > 0) {
+        if (fps < 46 && a.dpr > 0.75) {
+          a.dpr = Math.max(0.75, a.dpr - 0.2);
+          setDpr(a.dpr);
+        } else if (fps > 58 && a.dpr < max) {
+          a.dpr = Math.min(max, a.dpr + 0.1);
+          setDpr(a.dpr);
+        }
       }
       a.t = 0;
       a.frames = 0;
@@ -89,6 +95,7 @@ function AdaptiveDpr({ max }: { max: number }) {
   return null;
 }
 
+/** Once the models exist: upload every texture and compile every program, then signal. */
 function ReadySignal({ onReady }: { onReady: () => void }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
@@ -96,20 +103,23 @@ function ReadySignal({ onReady }: { onReady: () => void }) {
   const frames = useRef(0);
   const done = useRef(false);
   useEffect(() => {
-    // precompile every program up front so nothing hitches mid-scroll
     const hidden: THREE.Object3D[] = [];
+    const textures = new Set<THREE.Texture>();
     scene.traverse((o) => {
       if (!o.visible) {
         o.visible = true;
         hidden.push(o);
       }
+      const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined;
+      if (m && 'map' in m) [m.map, m.normalMap, m.roughnessMap, m.aoMap].forEach((t) => t && textures.add(t));
     });
+    textures.forEach((t) => gl.initTexture(t));
     gl.compile(scene, camera);
     hidden.forEach((o) => (o.visible = false));
   }, [gl, scene, camera]);
   useFrame(() => {
     if (done.current) return;
-    if (++frames.current > 3) {
+    if (++frames.current > 4) {
       done.current = true;
       onReady();
     }
@@ -117,25 +127,43 @@ function ReadySignal({ onReady }: { onReady: () => void }) {
   return null;
 }
 
+function Scene({ onReady }: { onReady: () => void }) {
+  const a = use(assets);
+  const droplet = useMemo(() => makeDroplet(runtime.lowPower), []);
+  return (
+    <>
+      <HeroLime a={a} droplet={droplet} />
+      <Halves a={a} droplet={droplet} />
+      <CitrusWorld a={a} />
+      <ReadySignal onReady={onReady} />
+    </>
+  );
+}
+
 export default function Experience({ onReady }: { onReady: () => void }) {
-  const maxDpr = Math.min(window.devicePixelRatio || 1, lowPower ? 1.25 : 1.6);
-  const segments = lowPower ? 180 : 280;
+  const lowPower = runtime.lowPower;
+  const maxDpr = Math.min(window.devicePixelRatio || 1, lowPower ? 1.5 : 1.75);
   return (
     <Canvas
       className="gl"
-      flat
       dpr={maxDpr}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false }}
-      camera={{ fov: 35, near: 0.1, far: 120, position: [0, 0, 6] }}
-      onCreated={({ gl }) => gl.setClearColor(0x000000, 0)}
+      camera={{ fov: stage.fov, near: 0.05, far: 80, position: [0, 0, stage.camZ] }}
+      onCreated={({ gl }) => {
+        gl.setClearColor(0x000000, 0);
+        gl.toneMapping = THREE.NeutralToneMapping;
+        gl.outputColorSpace = THREE.SRGBColorSpace;
+        gl.transmissionResolutionScale = lowPower ? 0.5 : 0.75;
+      }}
     >
       <Driver />
       <CameraRig />
-      <MainSculpture segments={segments} />
-      <Gallery segments={Math.round(segments * 0.7)} />
-      <LiquidField lowPower={lowPower} />
+      <Lights />
+      <Dust />
+      <Suspense fallback={null}>
+        <Scene onReady={onReady} />
+      </Suspense>
       <AdaptiveDpr max={maxDpr} />
-      <ReadySignal onReady={onReady} />
     </Canvas>
   );
 }

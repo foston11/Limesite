@@ -1,8 +1,4 @@
-/**
- * Shared GLSL chunks. Both the mesh sculptures and the raymarched liquid use
- * the same analytic studio environment, so every reflection in CHROME is lit
- * by one consistent (and scroll-animated) light room.
- */
+/** Shared GLSL chunks. */
 
 // Ashima Arts / Stefan Gustavson 3D simplex noise (MIT)
 export const simplex3 = /* glsl */ `
@@ -54,76 +50,28 @@ float snoise(vec3 v){
 }
 `;
 
-/**
- * Analytic HDR studio: graphite room, a razor horizon line, tall strip lights,
- * an overhead softbox and a thin rim. Uniforms let scroll rotate and dim it.
- */
-export const studioEnv = /* glsl */ `
-uniform float uEnv;
-uniform float uEnvRot;
 
-vec3 envRotY(vec3 d, float a){
-  float c = cos(a), s = sin(a);
-  return vec3(c*d.x - s*d.z, d.y, s*d.x + c*d.z);
+/** 3D cellular (Worley) noise, F1 distance. Used for citrus oil-gland pores. */
+export const worley3 = /* glsl */ `
+vec3 hash33(vec3 p){
+  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+  p += dot(p, p.yxz + 33.33);
+  return fract((p.xxy + p.yxx) * p.zyx);
 }
-
-float stripLight(float az, float el, float center, float width, float e0, float e1){
-  float da = abs(atan(sin(az - center), cos(az - center)));
-  float a = 1.0 - smoothstep(width * 0.45, width, da);
-  float e = smoothstep(e0, e0 + 0.12, el) * (1.0 - smoothstep(e1 - 0.12, e1, el));
-  return a * e;
-}
-
-vec3 chromeEnv(vec3 dir){
-  vec3 d = envRotY(normalize(dir), uEnvRot);
-  float az = atan(d.z, d.x);
-  float el = d.y;
-
-  // graphite room with depth
-  vec3 col = mix(vec3(0.006, 0.006, 0.007), vec3(0.05, 0.052, 0.058), smoothstep(-0.3, 0.85, el));
-  // dark floor
-  col *= mix(0.45, 1.0, smoothstep(-0.32, 0.0, el));
-  // razor horizon - the signature line every chrome object carries
-  float hz = exp(-pow((el - 0.015) * 22.0, 2.0));
-  col += vec3(0.62, 0.63, 0.66) * hz * 0.9;
-  // soft haze above horizon
-  col += vec3(0.10, 0.105, 0.115) * exp(-max(el, 0.0) * 5.0) * smoothstep(-0.05, 0.02, el);
-
-  // key strip (warm white), fill strip (cool), thin rim (neutral, hot)
-  col += vec3(1.00, 0.96, 0.90) * stripLight(az, el, 0.55, 0.20, -0.05, 0.95) * 5.5;
-  col += vec3(0.78, 0.86, 1.00) * stripLight(az, el, 2.55, 0.42, 0.05, 0.80) * 1.35;
-  col += vec3(1.0) * stripLight(az, el, -1.85, 0.06, -0.10, 0.90) * 9.0;
-  col += vec3(0.9, 0.92, 1.0) * stripLight(az, el, -0.70, 0.035, 0.10, 0.70) * 4.0;
-
-  // overhead softbox
-  col += vec3(1.0, 0.99, 0.97) * smoothstep(0.80, 0.93, el) * 2.6;
-
-  // subtle floor bounce
-  col += vec3(0.16, 0.155, 0.15) * smoothstep(-0.95, -0.55, el) * (1.0 - smoothstep(-0.55, -0.25, el));
-  col += vec3(0.5, 0.5, 0.52) * exp(-pow((el + 0.62) * 9.0, 2.0)) * 0.35;
-
-  return col * uEnv;
-}
-
-vec3 acesFilm(vec3 x){
-  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
-}
-
-vec3 shadeChrome(vec3 N, vec3 V, float cavity, float iri){
-  vec3 R = reflect(-V, N);
-  float NdV = clamp(dot(N, V), 0.0, 1.0);
-  vec3 F0 = vec3(0.80, 0.81, 0.84);
-  vec3 F = F0 + (1.0 - F0) * pow(1.0 - NdV, 5.0);
-  vec3 refl = chromeEnv(R);
-  // a whisper of the blurred environment to soften micro-aliasing
-  vec3 soft = chromeEnv(normalize(R + N * 0.35));
-  vec3 col = mix(refl, soft, 0.18) * F;
-  // cavities hold less light
-  col *= mix(0.42, 1.0, smoothstep(-0.55, 0.45, cavity));
-  // restrained thin-film tint at grazing angles
-  float g = pow(1.0 - NdV, 2.0);
-  vec3 film = 0.5 + 0.5 * cos(6.28318 * (vec3(0.0, 0.33, 0.67) + (1.0 - NdV) * 1.1 + cavity * 0.25));
-  col *= mix(vec3(1.0), 0.75 + film * 0.5, 0.12 * g * iri);
-  return col;
+// 2x2x2 search with jitter kept in [0.25, 0.75]: 8 taps instead of 27,
+// visually indistinguishable for evenly spaced glands.
+float worley(vec3 p){
+  vec3 i = floor(p - 0.5);
+  vec3 f = p - i;
+  float d = 8.0;
+  for (int x = 0; x <= 1; x++)
+  for (int y = 0; y <= 1; y++)
+  for (int z = 0; z <= 1; z++) {
+    vec3 g = vec3(float(x), float(y), float(z));
+    vec3 o = 0.25 + 0.5 * hash33(i + g);
+    vec3 r = g + o - f;
+    d = min(d, dot(r, r));
+  }
+  return sqrt(d);
 }
 `;
