@@ -18,6 +18,8 @@ export type CitrusOpts = {
   clearcoatRoughness?: number;
   envIntensity?: number;
   side?: THREE.Side;
+  /** skip the procedural layers: plain PBR for distant, instanced fruit */
+  plain?: boolean;
 };
 
 /**
@@ -48,6 +50,8 @@ export function makeCitrus(src: THREE.MeshStandardMaterial, o: CitrusOpts = {}) 
   [m.map, m.normalMap, m.roughnessMap, m.aoMap].forEach((t) => {
     if (t) t.anisotropy = 8;
   });
+
+  if (o.plain) return m;
 
   const local = {
     uPores: { value: o.pores ?? 0.004 },
@@ -90,18 +94,28 @@ vec3 cPerturb(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float faceDir) {
         '#include <color_fragment>',
         /* glsl */ `#include <color_fragment>
 float cPulpM = uPulp * smoothstep(0.82, 0.94, normalize(vCNrm).z) * (1.0 - smoothstep(0.015, 0.06, abs(vCPos.z)));
-// peel: pitted oil glands over a slow undulation
+// peel: pitted oil glands over a slow undulation (skipped where too fine to read)
 vec3 pp = vCPos * uPoreFreq;
-float gMod = 0.45 + 0.55 * smoothstep(-0.6, 0.7, snoise(pp * 0.17 + 3.1));
-float gland = mix(1.0, smoothstep(0.05, 0.42, worley(pp)), gMod);
-float peelH = gland + snoise(pp * 0.31) * 0.45;
-// pulp: juice vesicles, elongated along the radius
-float pr = length(vCPos.xy);
-float pa = atan(vCPos.y, vCPos.x);
-vec3 pv = vec3(pr * 15.0, pa * max(pr, 0.12) * 46.0, 0.5);
-float ves = 1.0 - smoothstep(0.0, 0.62, worley(pv));
+float fadeP = 1.0 - smoothstep(0.18, 0.55, length(fwidth(pp)));
+float gland = 1.0;
+float peelH = 0.0;
+if (cPulpM < 0.999 && fadeP > 0.01 && uPores > 0.0001) {
+  float gMod = 0.45 + 0.55 * smoothstep(-0.6, 0.7, snoise(pp * 0.17 + 3.1));
+  gland = mix(1.0, smoothstep(0.05, 0.42, worley(pp)), gMod);
+  peelH = gland + snoise(pp * 0.31) * 0.45;
+}
+// pulp: juice vesicles, elongated along the radius (only on the cut face)
+float ves = 1.0;
+float fadeV = 0.0;
+if (cPulpM > 0.001) {
+  float pr = length(vCPos.xy);
+  float pa = atan(vCPos.y, vCPos.x);
+  vec3 pv = vec3(pr * 15.0, pa * max(pr, 0.12) * 46.0, 0.5);
+  fadeV = 1.0 - smoothstep(0.18, 0.55, length(fwidth(pv)));
+  ves = 1.0 - smoothstep(0.0, 0.62, worley(pv));
+}
 float cH = mix(peelH, ves, cPulpM);
-float cFade = 1.0 - smoothstep(0.18, 0.55, length(fwidth(mix(pp, pv, cPulpM))));
+float cFade = mix(fadeP, fadeV, cPulpM);
 float cAmp = mix(uPores, 0.006 * uPulp, cPulpM) * cFade;
 diffuseColor.rgb *= mix(1.0, 0.86 + 0.14 * gland, (1.0 - cPulpM) * step(0.0001, uPores) * cFade);
 diffuseColor.rgb *= mix(1.0, 0.92 + 0.16 * ves, cPulpM * cFade);
@@ -140,20 +154,18 @@ roughnessFactor = mix(roughnessFactor, roughnessFactor * 0.8, (1.0 - cPulpM) * (
   return m;
 }
 
-/** Water / juice beads. Physical transmission so they refract whatever sits behind. */
-export function makeDroplet(lowPower: boolean) {
-  return new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#f6fff0'),
+/**
+ * Water / juice beads. Reflective, lightly tinted and translucent. No
+ * transmission: that would re-render the whole scene for every frame.
+ */
+export function makeDroplet() {
+  return new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#b9d9a0'),
     roughness: 0.02,
     metalness: 0,
-    transmission: 1,
-    thickness: 0.35,
-    ior: 1.333,
-    attenuationColor: new THREE.Color('#d8f2b8'),
-    attenuationDistance: 0.9,
-    specularIntensity: 1,
-    clearcoat: lowPower ? 0 : 1,
-    clearcoatRoughness: 0.02,
-    envMapIntensity: 1.6,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+    envMapIntensity: 3.2,
   });
 }

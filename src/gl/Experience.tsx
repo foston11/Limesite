@@ -1,7 +1,7 @@
 import { Suspense, use, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { loadAssets } from './assets';
+import { loadAssets, type Assets } from './assets';
 import { citrus, makeDroplet } from './citrus';
 import HeroLime from './HeroLime';
 import Halves from './Halves';
@@ -9,7 +9,7 @@ import CitrusWorld from './CitrusWorld';
 import { Lights, Dust } from './Atmosphere';
 import { stage, pointer, runtime, fx } from '../lib/stage';
 
-const assets = loadAssets();
+const streams = loadAssets();
 
 /** Advances shared uniforms and smooths the pointer. Runs first each frame. */
 function Driver() {
@@ -80,8 +80,8 @@ function AdaptiveDpr({ max }: { max: number }) {
     if (a.t >= 1.5) {
       const fps = a.frames / a.t;
       if (a.warm++ > 0) {
-        if (fps < 46 && a.dpr > 0.75) {
-          a.dpr = Math.max(0.75, a.dpr - 0.2);
+        if (fps < 46 && a.dpr > 1) {
+          a.dpr = Math.max(1, a.dpr - 0.15);
           setDpr(a.dpr);
         } else if (fps > 58 && a.dpr < max) {
           a.dpr = Math.min(max, a.dpr + 0.1);
@@ -95,30 +95,42 @@ function AdaptiveDpr({ max }: { max: number }) {
   return null;
 }
 
-/** Once the models exist: upload every texture and compile every program, then signal. */
-function ReadySignal({ onReady }: { onReady: () => void }) {
+/** Uploads every texture and compiles every program now, so no scroll position hitches on first sight. */
+function warm(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+  const hidden: THREE.Object3D[] = [];
+  const textures = new Set<THREE.Texture>();
+  scene.traverse((o) => {
+    if (!o.visible) {
+      o.visible = true;
+      hidden.push(o);
+    }
+    const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined;
+    if (m && 'map' in m) [m.map, m.normalMap, m.roughnessMap, m.aoMap].forEach((t) => t && textures.add(t));
+  });
+  textures.forEach((t) => gl.initTexture(t));
+  gl.compile(scene, camera);
+  hidden.forEach((o) => (o.visible = false));
+}
+
+/** Warms the renderer when mounted. `signal` also releases the preloader a few frames later. */
+function Warm({ onReady }: { onReady?: () => void }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
   const frames = useRef(0);
   const done = useRef(false);
   useEffect(() => {
-    const hidden: THREE.Object3D[] = [];
-    const textures = new Set<THREE.Texture>();
-    scene.traverse((o) => {
-      if (!o.visible) {
-        o.visible = true;
-        hidden.push(o);
-      }
-      const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined;
-      if (m && 'map' in m) [m.map, m.normalMap, m.roughnessMap, m.aoMap].forEach((t) => t && textures.add(t));
-    });
-    textures.forEach((t) => gl.initTexture(t));
-    gl.compile(scene, camera);
-    hidden.forEach((o) => (o.visible = false));
-  }, [gl, scene, camera]);
+    if (onReady) {
+      warm(gl, scene, camera);
+      return;
+    }
+    // late arrivals: wait for an idle moment
+    const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 200));
+    const h = idle(() => warm(gl, scene, camera));
+    return () => (window.cancelIdleCallback ?? clearTimeout)(h as number);
+  }, [gl, scene, camera, onReady]);
   useFrame(() => {
-    if (done.current) return;
+    if (!onReady || done.current) return;
     if (++frames.current > 4) {
       done.current = true;
       onReady();
@@ -127,30 +139,54 @@ function ReadySignal({ onReady }: { onReady: () => void }) {
   return null;
 }
 
-function Scene({ onReady }: { onReady: () => void }) {
-  const a = use(assets);
-  const droplet = useMemo(() => makeDroplet(runtime.lowPower), []);
+function Hero({ onReady, droplet }: { onReady: () => void; droplet: THREE.Material }) {
+  const a = use(streams.hero);
   return (
     <>
       <HeroLime a={a} droplet={droplet} />
+      <Warm onReady={onReady} />
+    </>
+  );
+}
+
+function Late({ droplet }: { droplet: THREE.Material }) {
+  const hero = use(streams.hero);
+  const halves = use(streams.halves);
+  const world = use(streams.world);
+  const a = useMemo<Assets>(() => ({ ...hero, ...halves, ...world }), [hero, halves, world]);
+  return (
+    <>
       <Halves a={a} droplet={droplet} />
       <CitrusWorld a={a} />
-      <ReadySignal onReady={onReady} />
+      <Warm />
+    </>
+  );
+}
+
+function Scene({ onReady }: { onReady: () => void }) {
+  const droplet = useMemo(() => makeDroplet(), []);
+  return (
+    <>
+      <Hero onReady={onReady} droplet={droplet} />
+      <Suspense fallback={null}>
+        <Late droplet={droplet} />
+      </Suspense>
     </>
   );
 }
 
 export default function Experience({ onReady }: { onReady: () => void }) {
   const lowPower = runtime.lowPower;
-  const maxDpr = Math.min(window.devicePixelRatio || 1, lowPower ? 1.5 : 1.75);
+  const maxDpr = Math.min(window.devicePixelRatio || 1, lowPower ? 1.25 : 1.5);
   return (
     <Canvas
       className="gl"
       dpr={maxDpr}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false }}
       camera={{ fov: stage.fov, near: 0.05, far: 80, position: [0, 0, stage.camZ] }}
-      onCreated={({ gl }) => {
+      onCreated={({ gl, scene }) => {
         gl.setClearColor(0x000000, 0);
+        if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene });
         gl.toneMapping = THREE.NeutralToneMapping;
         gl.outputColorSpace = THREE.SRGBColorSpace;
         gl.transmissionResolutionScale = lowPower ? 0.5 : 0.75;

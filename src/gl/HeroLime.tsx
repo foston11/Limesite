@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js';
-import type { Assets } from './assets';
+import type { HeroAssets } from './assets';
 import { makeCitrus } from './citrus';
 import { stage, fx, runtime, pointer } from '../lib/stage';
 
@@ -33,13 +33,13 @@ function useSurfaceBeads(geometry: THREE.BufferGeometry, count: number) {
   }, [geometry, count]);
 }
 
-export default function HeroLime({ a, droplet }: { a: Assets; droplet: THREE.Material }) {
+export default function HeroLime({ a, droplet }: { a: HeroAssets; droplet: THREE.Material }) {
   const group = useRef<THREE.Group>(null);
   const beads = useRef<THREE.InstancedMesh>(null);
   const material = useMemo(() => makeCitrus(a.lime.material, { pores: 0.0019, poreFreq: 62, clearcoat: 0.38, clearcoatRoughness: 0.42 }), [a]);
   const count = runtime.lowPower ? 70 : 140;
   const mats = useSurfaceBeads(a.lime.geometry, count);
-  const sphere = useMemo(() => new THREE.SphereGeometry(1, 20, 14), []);
+  const sphere = useMemo(() => new THREE.SphereGeometry(1, 12, 8), []);
   const tmp = useMemo(() => ({ m: new THREE.Matrix4(), s: new THREE.Matrix4() }), []);
   const lastWet = useRef(-1);
   const idle = useRef(0);

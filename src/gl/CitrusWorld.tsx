@@ -43,11 +43,11 @@ export default function CitrusWorld({ a }: { a: Assets }) {
 
   const mats = useMemo(
     () => ({
-      wedge: makeCitrus(a.wedge.material, { pores: 0, clearcoat: 0.8, clearcoatRoughness: 0.15 }),
-      limeB: makeCitrus(a.limeB.material, { pores: 0.003, poreFreq: 34 }),
-      limeC: makeCitrus(a.limeC.material, { pores: 0.003, poreFreq: 34 }),
-      lime: makeCitrus(a.lime.material, { pores: 0.003, poreFreq: 36 }),
-      half: makeCitrus(a.halfB.material, { pulp: true, pores: 0.003, clearcoat: 0.75, clearcoatRoughness: 0.18 }),
+      wedge: makeCitrus(a.wedge.material, { plain: true, clearcoat: 0.5, clearcoatRoughness: 0.2 }),
+      limeB: makeCitrus(a.limeB.material, { plain: true, clearcoat: 0.25 }),
+      limeC: makeCitrus(a.limeC.material, { plain: true, clearcoat: 0.25 }),
+      lime: makeCitrus(a.lime.material, { plain: true, clearcoat: 0.25 }),
+      half: makeCitrus(a.halfB.material, { plain: true, clearcoat: 0.4, clearcoatRoughness: 0.2 }),
     }),
     [a],
   );
@@ -201,6 +201,7 @@ export default function CitrusWorld({ a }: { a: Assets }) {
 
 /** A few soft, slowly breathing light shafts falling through the haze. */
 function Shafts() {
+  const group = useRef<THREE.Group>(null);
   const mat = useMemo(
     () =>
       additive(new THREE.ShaderMaterial({
@@ -236,15 +237,17 @@ function Shafts() {
   );
   useFrame((s) => {
     mat.uniforms.uTime.value = s.clock.elapsedTime;
-    mat.uniforms.uAmt.value = Math.max(stage.world, stage.converge * 0.5);
+    const amt = Math.max(stage.world, stage.converge * 0.5);
+    mat.uniforms.uAmt.value = amt;
+    group.current!.visible = amt > 0.01;
   });
   return (
-    <>
+    <group ref={group}>
       {shafts.map((s, i) => (
         <mesh key={i} position={s.p as [number, number, number]} rotation={[0, 0, s.r]} material={mat}>
           <planeGeometry args={[s.w, s.h]} />
         </mesh>
       ))}
-    </>
+    </group>
   );
 }

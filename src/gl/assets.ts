@@ -172,45 +172,60 @@ function part(mesh: THREE.Mesh, kind: 'whole' | 'half'): Part {
   };
 }
 
-let promise: Promise<Assets> | null = null;
+export type HeroAssets = Pick<Assets, 'lime'>;
+export type HalvesAssets = Pick<Assets, 'halfA' | 'halfB'>;
+export type WorldAssets = Pick<Assets, 'limeB' | 'limeC' | 'wedge'>;
 
-export function loadAssets(): Promise<Assets> {
-  if (promise) return promise;
+export type AssetStreams = {
+  /** the whole lime: the only thing the preloader waits for */
+  hero: Promise<HeroAssets>;
+  /** cut halves (largest file), streamed while the visitor is still in scene one */
+  halves: Promise<HalvesAssets>;
+  /** whole limes and the wedge for the grove */
+  world: Promise<WorldAssets>;
+};
+
+let streams: AssetStreams | null = null;
+
+export function loadAssets(): AssetStreams {
+  if (streams) return streams;
   const base = import.meta.env.BASE_URL;
   const m = runtime.lowPower ? '-m' : '';
-  const files = [`lime${m}.glb`, `halves${m}.glb`, 'limes.glb', 'wedge.glb'];
-  const approx = runtime.lowPower ? [398e3, 1076e3, 764e3, 415e3] : [1085e3, 2659e3, 764e3, 415e3];
-  const total = approx.reduce((a, b) => a + b, 0);
-  const got = files.map(() => 0);
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const heroBytes = runtime.lowPower ? 398e3 : 1085e3;
 
-  const one = (f: string, i: number) =>
-    loader.loadAsync(`${base}models/${f}`, (e) => {
-      got[i] = Math.min(approx[i], e.loaded);
-      runtime.loaded = got.reduce((a, b) => a + b, 0) / total;
-    }).then((g) => {
-      got[i] = approx[i];
-      runtime.loaded = got.reduce((a, b) => a + b, 0) / total;
-      return g;
+  const hero = loader
+    .loadAsync(`${base}models/lime${m}.glb`, (e) => {
+      runtime.loaded = Math.min(1, e.loaded / heroBytes);
+    })
+    .then((g) => {
+      runtime.loaded = 1;
+      return { lime: part(firstMeshes(g)[0], 'whole') };
     });
 
-  promise = Promise.all(files.map(one)).then(([lime, halves, limes, wedge]) => {
-    const [hl] = firstMeshes(lime);
-    const hv = firstMeshes(halves);
-    const lm = firstMeshes(limes);
-    const [wd] = firstMeshes(wedge);
-    const byName = (arr: THREE.Mesh[], n: string) => arr.find((x) => x.name.includes(n) || x.geometry.name.includes(n)) ?? arr[0];
-    // halves.glb holds Object_2 (4K, the macro half) and Object_3
-    const a = hv.find((x) => (x.material as THREE.Material).name.includes('lambert4')) ?? hv[0];
-    const b = hv.find((x) => x !== a)!;
-    return {
-      lime: part(hl, 'whole'),
-      halfA: part(a, 'half'),
-      halfB: part(b, 'half'),
-      limeB: part(byName(lm, 'Object_0'), 'whole'),
-      limeC: part(lm.find((x) => x !== byName(lm, 'Object_0')) ?? lm[0], 'whole'),
-      wedge: part(wd, 'whole'),
-    };
-  });
-  return promise;
+  // later files start once the lime has landed, so it gets the whole connection first
+  const halves = hero.then(() =>
+    loader.loadAsync(`${base}models/halves${m}.glb`).then((g) => {
+      const hv = firstMeshes(g);
+      // halves.glb holds Object_2 (the macro half) and Object_3
+      const a = hv.find((x) => (x.material as THREE.Material).name.includes('lambert4')) ?? hv[0];
+      const b = hv.find((x) => x !== a)!;
+      return { halfA: part(a, 'half'), halfB: part(b, 'half') };
+    }),
+  );
+
+  const world = halves.then(() =>
+    Promise.all([loader.loadAsync(`${base}models/limes.glb`), loader.loadAsync(`${base}models/wedge.glb`)]).then(([limes, wedge]) => {
+      const lm = firstMeshes(limes);
+      const first = lm.find((x) => x.name.includes('Object_0') || x.geometry.name.includes('Object_0')) ?? lm[0];
+      return {
+        limeB: part(first, 'whole'),
+        limeC: part(lm.find((x) => x !== first) ?? lm[0], 'whole'),
+        wedge: part(firstMeshes(wedge)[0], 'whole'),
+      };
+    }),
+  );
+
+  streams = { hero, halves, world };
+  return streams;
 }

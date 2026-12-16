@@ -6,12 +6,10 @@ const SEGMENTS = 10;
 
 /**
  * Holds the stage while fonts load and shaders compile.
- * A citrus cross-section draws itself and the wordmark fills as the scans stream in.
+ * A citrus cross-section draws itself as the scans stream in.
  */
 export default function Preloader({ target, onDone }: { target: number; onDone: () => void }) {
   const v = useMotionValue(0);
-  const label = useTransform(v, (x) => String(Math.round(x)).padStart(3, '0'));
-  const fill = useTransform(v, (x) => `inset(0 ${100 - x}% 0 0)`);
   const peel = useTransform(v, (x) => x / 100);
   const pith = useTransform(v, (x) => Math.max(0, x - 10) / 90);
   const fired = useRef(false);
@@ -59,22 +57,6 @@ export default function Preloader({ target, onDone }: { target: number; onDone: 
         </motion.g>
       </motion.svg>
 
-      <motion.div className="loader-inner" exit={{ opacity: 0, scale: 1.12, filter: 'blur(14px)' }} transition={{ duration: 1.3, ease: SOFT }}>
-        <motion.div
-          className="ld-word"
-          initial={{ opacity: 0, letterSpacing: '0.55em', filter: 'blur(14px)' }}
-          animate={{ opacity: 1, letterSpacing: '0.05em', filter: 'blur(0px)' }}
-          transition={{ duration: 2.8, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
-        >
-          <span className="ld-dim" aria-hidden>
-            LIMEVERSE
-          </span>
-          <motion.span className="ld-lit" style={{ clipPath: fill }}>
-            LIMEVERSE
-          </motion.span>
-        </motion.div>
-        <motion.span className="loader-count">{label}</motion.span>
-      </motion.div>
     </motion.div>
   );
 }

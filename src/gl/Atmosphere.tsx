@@ -86,7 +86,7 @@ export function Lights() {
 
 /** Floating pollen / mist motes. Additive soft points, drifting with the camera path. */
 export function Dust() {
-  const count = runtime.lowPower ? 700 : 1700;
+  const count = runtime.lowPower ? 220 : 520;
   const geo = useMemo(() => {
     let s = 99;
     const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);

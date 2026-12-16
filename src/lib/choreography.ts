@@ -1,7 +1,7 @@
 import { gsap, ScrollTrigger } from './scroll';
 import { stage } from './stage';
 import { SCROLL_VH } from './layout';
-import { revealIn, revealOut, fadeIn, fadeOut, split } from './reveal';
+import { revealIn, revealOut, fadeIn } from './reveal';
 
 const q = (sel: string) => document.querySelector(sel);
 
@@ -19,16 +19,6 @@ export function buildChoreography(onProgress: (vh: number) => void) {
   const side = narrow ? 0 : 1; // lateral composition only where there is room
 
   /* ================================================= 01 THE LIME (0–100) */
-  const heroChars = split(q('[data-hero-title]')!, 'chars');
-  tl.to(heroChars, {
-    yPercent: (i: number) => -30 - Math.abs(i - 4) * 12,
-    opacity: 0,
-    duration: 70,
-    ease: 'power2.inOut',
-    stagger: { each: 3, from: 'center' },
-  }, 4);
-  fadeOut(tl, q('[data-hero-kicker]'), 2, 24);
-  fadeOut(tl, q('[data-hero-hint]'), 0, 18);
   tl.to(S, { camZ: 5.3, camY: 0.12, heroSpin: 0.6, keyAngle: 1.0, glowY: 46, duration: 100, ease: sine }, 0);
 
   /* ================================================= 02 DISCOVER (100–400) */
@@ -36,12 +26,8 @@ export function buildChoreography(onProgress: (vh: number) => void) {
   tl.to(S, { camZ: 3.4, camX: -0.5 * side, lookX: -0.62 * side, camY: 0.2, duration: 100, ease: io }, 100);
   tl.to(S, { heroSpin: 1.9, keyAngle: 1.75, keyHeight: 0.8, rimHue: 0.3, wet: 0.75, duration: 110, ease: sine }, 100);
   tl.to(S, { glowX: 50 + 14 * side, duration: 100, ease: sine }, 100);
-  revealIn(tl, q('[data-d-label]'), 112, { dur: 18 });
-  revealIn(tl, q('[data-d-h1]'), 116, { dur: 26, each: 1 });
-  revealIn(tl, q('[data-d-h2]'), 126, { dur: 26, each: 1 });
-  revealOut(tl, q('[data-d-label]'), 196, { dur: 12 });
-  revealOut(tl, q('[data-d-h1]'), 198, { dur: 14 });
-  revealOut(tl, q('[data-d-h2]'), 203, { dur: 14 });
+  revealIn(tl, q('[data-d-h]'), 116, { dur: 26, each: 1.4 });
+  revealOut(tl, q('[data-d-h]'), 198, { dur: 14 });
 
   // macro: the lens settles a breath above the peel; light glides across it
   tl.to(S, { camX: 1.25 * (side ? 1 : 0.6), camY: 0.6, camZ: 1.95, lookX: 0.55 * (side ? 1 : 0.4), lookY: 0.25, lookZ: 0.2, fov: 26, roll: 0.06, duration: 85, ease: 'power3.inOut' }, 200);
@@ -49,10 +35,6 @@ export function buildChoreography(onProgress: (vh: number) => void) {
   tl.to(S, { keyAngle: 2.55, keyHeight: 0.35, duration: 110, ease: sine }, 215);
   tl.to(S, { heroSpin: 2.6, duration: 100, ease: 'none' }, 210);
   tl.to(S, { camX: 0.9 * (side ? 1 : 0.6), camY: 0.85, lookX: 0.38 * (side ? 1 : 0.4), lookY: 0.4, duration: 70, ease: sine }, 268);
-  fadeIn(tl, q('[data-d-note="0"]'), 232, 14, 10);
-  fadeOut(tl, q('[data-d-note="0"]'), 262, 12);
-  fadeIn(tl, q('[data-d-note="1"]'), 268, 14, 10);
-  fadeOut(tl, q('[data-d-note="1"]'), 300, 12);
 
   // pull back, square up for the cut
   tl.to(S, { camX: 0, camY: 0.08, camZ: 4.7, lookX: 0, lookY: 0, lookZ: 0, fov: 32, roll: 0, duration: 70, ease: 'power3.inOut' }, 300);
@@ -67,22 +49,14 @@ export function buildChoreography(onProgress: (vh: number) => void) {
   tl.to(S, { face: 1, duration: 95, ease: io }, 430);
   tl.to(S, { camZ: 3.2, camY: 0.05, camX: 0.5 * side, lookX: 0.9 * side, duration: 90, ease: io }, 430);
   tl.to(S, { rimHue: 1, keyAngle: 0.5, keyHeight: 0.75, key: 2.0, env: 0.45, pulpGlow: 0.3, glowY: 50, glowX: 50 - 12 * side, duration: 90, ease: sine }, 430);
-  revealIn(tl, q('[data-i-label]'), 470, { dur: 18 });
-  revealIn(tl, q('[data-i-h1]'), 474, { dur: 26, each: 1 });
-  revealIn(tl, q('[data-i-h2]'), 484, { dur: 26, each: 1 });
+  revealIn(tl, q('[data-i-h]'), 474, { dur: 26, each: 1.4 });
 
   // macro pulp: slow lateral glide over the vesicles, juice hanging in the air
   tl.to(S, { camZ: 2.35, camX: 0.55, camY: 0.3, lookX: 0.2, lookY: 0.05, fov: 30, roll: -0.03, glowX: 50, duration: 80, ease: 'power3.inOut' }, 520);
   tl.to(S, { juice: 1, duration: 60, ease: 'power2.out' }, 505);
   tl.to(S, { camX: -0.45, camY: -0.18, camZ: 2.0, lookX: -0.12, lookY: -0.05, roll: 0.03, duration: 110, ease: sine }, 590);
   tl.to(S, { keyAngle: -1.15, keyHeight: 0.4, key: 2.2, pulpGlow: 0.4, env: 0.34, rim: 3, glow: 0.7, exposure: 0.92, duration: 120, ease: sine }, 560);
-  revealOut(tl, q('[data-i-label]'), 560, { dur: 12 });
-  revealOut(tl, q('[data-i-h1]'), 562, { dur: 14 });
-  revealOut(tl, q('[data-i-h2]'), 566, { dur: 14 });
-  fadeIn(tl, q('[data-i-note="0"]'), 584, 14, 10);
-  fadeOut(tl, q('[data-i-note="0"]'), 618, 12);
-  fadeIn(tl, q('[data-i-note="1"]'), 624, 14, 10);
-  fadeOut(tl, q('[data-i-note="1"]'), 660, 12);
+  revealOut(tl, q('[data-i-h]'), 560, { dur: 14 });
 
   // out of the fruit and into the grove
   tl.to(S, { camX: 0, camY: 0.3, camZ: 9, lookX: 0, lookY: 0, lookZ: 0, fov: 34, roll: 0, duration: 90, ease: 'power2.inOut' }, 664);
@@ -99,14 +73,8 @@ export function buildChoreography(onProgress: (vh: number) => void) {
   tl.to(S, { camX: 0, lookX: 0, camY: 0.2, lookY: 0, roll: 0, duration: 90, ease: sine }, 1000);
   tl.to(S, { keyAngle: 2.1, glowX: 38, duration: 170, ease: sine }, 760);
   tl.to(S, { keyAngle: 0.8, glowX: 60, duration: 170, ease: sine }, 930);
-  revealIn(tl, q('[data-w-label]'), 762, { dur: 18 });
-  revealIn(tl, q('[data-w-h1]'), 766, { dur: 26, each: 1 });
-  revealIn(tl, q('[data-w-h2]'), 776, { dur: 26, each: 1 });
-  fadeIn(tl, q('[data-w-hint]'), 800, 20, 8);
-  revealOut(tl, q('[data-w-label]'), 900, { dur: 12 });
-  revealOut(tl, q('[data-w-h1]'), 902, { dur: 14 });
-  revealOut(tl, q('[data-w-h2]'), 906, { dur: 14 });
-  fadeOut(tl, q('[data-w-hint]'), 1040, 16);
+  revealIn(tl, q('[data-w-h]'), 766, { dur: 26, each: 1.4 });
+  revealOut(tl, q('[data-w-h]'), 902, { dur: 14 });
 
   /* ================================================= 05 FINALE (1090–1300) */
   // the lime is waiting ahead of the dolly; the grove gathers around it
@@ -117,14 +85,8 @@ export function buildChoreography(onProgress: (vh: number) => void) {
   tl.to(S, { camZ: -14.6, camY: 0.55, lookY: 0.05, duration: 110, ease: 'power2.inOut' }, 1180);
   tl.to(S, { heroSpin: 1.4, duration: 200, ease: 'none' }, 1100);
   tl.to(S, { keyAngle: 0.75, keyHeight: 0.6, rimHue: 0.8, env: 0.6, glow: 1.1, glowX: 50, glowY: 47, vignette: 0.62, dust: 1.3, duration: 120, ease: sine }, 1100);
-  revealIn(tl, q('[data-f-label]'), 1124, { dur: 18 });
-  revealIn(tl, q('[data-f-h1]'), 1128, { dur: 26, each: 1 });
-  revealIn(tl, q('[data-f-h2]'), 1138, { dur: 26, each: 1 });
-  revealOut(tl, q('[data-f-label]'), 1206, { dur: 12 });
-  revealOut(tl, q('[data-f-h1]'), 1208, { dur: 14 });
-  revealOut(tl, q('[data-f-h2]'), 1212, { dur: 14 });
-  revealIn(tl, q('[data-final-mark]'), 1236, { dur: 34, each: 2.2, from: 'center' });
-  fadeIn(tl, q('[data-credits]'), 1262, 24, 10);
+  revealIn(tl, q('[data-f-h]'), 1150, { dur: 30, each: 1.6 });
+  fadeIn(tl, q('[data-credits]'), 1250, 24, 10);
 
   tl.set({}, {}, SCROLL_VH);
 

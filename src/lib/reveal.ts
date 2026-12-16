@@ -37,7 +37,7 @@ type RevealOpts = {
   from?: 'start' | 'center' | 'end';
 };
 
-/** Masked rise with a slight rotational settle — enters from below the baseline. */
+/** Masked rise with a slight rotational settle, enters from below the baseline. */
 export function revealIn(tl: gsap.core.Timeline, el: Element | null, at: number, o: RevealOpts = {}) {
   if (!el) return;
   const parts = split(el, o.type ?? 'chars');

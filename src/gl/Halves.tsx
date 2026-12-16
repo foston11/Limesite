@@ -71,7 +71,7 @@ function Juice({ droplet }: { droplet: THREE.Material }) {
       };
     });
   }, [count]);
-  const sphere = useMemo(() => new THREE.SphereGeometry(1, 24, 16), []);
+  const sphere = useMemo(() => new THREE.SphereGeometry(1, 12, 8), []);
   const o = useMemo(() => new THREE.Object3D(), []);
   const t = useRef(0);
 
