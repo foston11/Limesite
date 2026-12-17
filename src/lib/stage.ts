@@ -9,7 +9,7 @@ export const stage = {
   // camera (pre-fit: multiplied by an aspect fit factor in the rig)
   camX: 0,
   camY: 0,
-  camZ: 6.4,
+  camZ: 4.8,
   lookX: 0,
   lookY: 0,
   lookZ: 0,

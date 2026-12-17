@@ -1,8 +1,8 @@
 import { Suspense, use, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { loadAssets, type Assets } from './assets';
-import { citrus, makeDroplet } from './citrus';
+import { loadAssets } from './assets';
+import { makeDroplet } from './citrus';
 import HeroLime from './HeroLime';
 import Halves from './Halves';
 import CitrusWorld from './CitrusWorld';
@@ -15,8 +15,6 @@ const streams = loadAssets();
 function Driver() {
   useFrame((_, dt) => {
     const d = Math.min(dt, 1 / 20);
-    citrus.uTime.value += d;
-    citrus.uPulpGlow.value = stage.pulpGlow;
     const k = 1 - Math.pow(0.0025, d);
     pointer.x += (pointer.tx - pointer.x) * k;
     pointer.y += (pointer.ty - pointer.y) * k;
@@ -68,69 +66,36 @@ function CameraRig() {
   return null;
 }
 
-/** Drops pixel ratio when the device can't hold frame rate. */
-function AdaptiveDpr({ max }: { max: number }) {
-  const setDpr = useThree((s) => s.setDpr);
-  const acc = useRef({ t: 0, frames: 0, dpr: max, warm: 0 });
-  useFrame((_, dt) => {
-    const a = acc.current;
-    if (!runtime.ready) return;
-    a.t += dt;
-    a.frames++;
-    if (a.t >= 1.5) {
-      const fps = a.frames / a.t;
-      if (a.warm++ > 0) {
-        if (fps < 46 && a.dpr > 1) {
-          a.dpr = Math.max(1, a.dpr - 0.15);
-          setDpr(a.dpr);
-        } else if (fps > 58 && a.dpr < max) {
-          a.dpr = Math.min(max, a.dpr + 0.1);
-          setDpr(a.dpr);
-        }
-      }
-      a.t = 0;
-      a.frames = 0;
-    }
-  });
-  return null;
-}
-
-/** Uploads every texture and compiles every program now, so no scroll position hitches on first sight. */
-function warm(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
-  const hidden: THREE.Object3D[] = [];
-  const textures = new Set<THREE.Texture>();
-  scene.traverse((o) => {
-    if (!o.visible) {
-      o.visible = true;
-      hidden.push(o);
-    }
-    const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined;
-    if (m && 'map' in m) [m.map, m.normalMap, m.roughnessMap, m.aoMap].forEach((t) => t && textures.add(t));
-  });
-  textures.forEach((t) => gl.initTexture(t));
-  gl.compile(scene, camera);
-  hidden.forEach((o) => (o.visible = false));
-}
-
-/** Warms the renderer when mounted. `signal` also releases the preloader a few frames later. */
-function Warm({ onReady }: { onReady?: () => void }) {
+/**
+ * Builds everything the page will ever draw before the preloader lifts: uploads
+ * textures, links programs, and draws every hidden object once. GPU drivers
+ * create their pipelines on first draw, which otherwise froze scroll for seconds.
+ */
+function Warm({ onReady }: { onReady: () => void }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
   const frames = useRef(0);
   const done = useRef(false);
   useEffect(() => {
-    if (onReady) {
-      warm(gl, scene, camera);
-      return;
-    }
-    // late arrivals: wait for an idle moment
-    const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 200));
-    const h = idle(() => warm(gl, scene, camera));
-    return () => (window.cancelIdleCallback ?? clearTimeout)(h as number);
-  }, [gl, scene, camera, onReady]);
+    const hidden: THREE.Object3D[] = [];
+    const textures = new Set<THREE.Texture>();
+    scene.traverse((o) => {
+      if (!o.visible) {
+        o.visible = true;
+        hidden.push(o);
+      }
+      const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined;
+      if (m && 'map' in m) [m.map, m.normalMap, m.roughnessMap, m.aoMap, m.emissiveMap].forEach((t) => t && textures.add(t));
+    });
+    textures.forEach((t) => gl.initTexture(t));
+    gl.compile(scene, camera);
+    gl.render(scene, camera);
+    gl.getContext().finish();
+    hidden.forEach((o) => (o.visible = false));
+  }, [gl, scene, camera]);
   useFrame(() => {
-    if (!onReady || done.current) return;
+    if (done.current) return;
     if (++frames.current > 4) {
       done.current = true;
       onReady();
@@ -139,54 +104,32 @@ function Warm({ onReady }: { onReady?: () => void }) {
   return null;
 }
 
-function Hero({ onReady, droplet }: { onReady: () => void; droplet: THREE.Material }) {
-  const a = use(streams.hero);
-  return (
-    <>
-      <HeroLime a={a} droplet={droplet} />
-      <Warm onReady={onReady} />
-    </>
-  );
-}
-
-function Late({ droplet }: { droplet: THREE.Material }) {
-  const hero = use(streams.hero);
-  const halves = use(streams.halves);
-  const world = use(streams.world);
-  const a = useMemo<Assets>(() => ({ ...hero, ...halves, ...world }), [hero, halves, world]);
-  return (
-    <>
-      <Halves a={a} droplet={droplet} />
-      <CitrusWorld a={a} />
-      <Warm />
-    </>
-  );
-}
-
 function Scene({ onReady }: { onReady: () => void }) {
+  const a = use(streams);
   const droplet = useMemo(() => makeDroplet(), []);
   return (
     <>
-      <Hero onReady={onReady} droplet={droplet} />
-      <Suspense fallback={null}>
-        <Late droplet={droplet} />
-      </Suspense>
+      <HeroLime a={a} />
+      <Halves a={a} droplet={droplet} />
+      <CitrusWorld a={a} />
+      <Warm onReady={onReady} />
     </>
   );
 }
 
 export default function Experience({ onReady }: { onReady: () => void }) {
   const lowPower = runtime.lowPower;
+  // fixed: resizing the canvas mid-scroll stalls the GPU, so pick once
   const maxDpr = Math.min(window.devicePixelRatio || 1, lowPower ? 1.25 : 1.5);
   return (
     <Canvas
       className="gl"
       dpr={maxDpr}
-      gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false }}
+      gl={{ antialias: (window.devicePixelRatio || 1) < 1.5, alpha: true, powerPreference: 'high-performance', stencil: false }}
       camera={{ fov: stage.fov, near: 0.05, far: 80, position: [0, 0, stage.camZ] }}
-      onCreated={({ gl, scene }) => {
+      onCreated={({ gl, scene, camera }) => {
         gl.setClearColor(0x000000, 0);
-        if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene });
+        if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene, __cam: camera });
         gl.toneMapping = THREE.NeutralToneMapping;
         gl.outputColorSpace = THREE.SRGBColorSpace;
         gl.transmissionResolutionScale = lowPower ? 0.5 : 0.75;
@@ -199,7 +142,6 @@ export default function Experience({ onReady }: { onReady: () => void }) {
       <Suspense fallback={null}>
         <Scene onReady={onReady} />
       </Suspense>
-      <AdaptiveDpr max={maxDpr} />
     </Canvas>
   );
 }

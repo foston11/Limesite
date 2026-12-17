@@ -13,8 +13,7 @@ npm run build
 
 All fruit are real scanned models from Sketchfab (CC BY 4.0), see [CREDITS.md](CREDITS.md).
 They live in `public/models/` re-packed with glTF-Transform: WebP textures, meshopt geometry,
-original topology untouched. Desktop loads the hero lime at 2K and the macro half at 4K;
-touch / low-power devices get the `-m` variants (1K / 2K).
+original topology untouched. Everything is capped at 1K textures (about 1.6 MB in total) so the whole scene fits in GPU memory on integrated graphics.
 
 ## Architecture
 
@@ -23,6 +22,6 @@ touch / low-power devices get the `-m` variants (1K / 2K).
 - `src/lib/layout.ts`: section lengths (vh), driving both scroll spacers and the timeline.
 - `src/lib/scroll.ts`: Lenis on GSAP's ticker, driving ScrollTrigger. Disabled under `prefers-reduced-motion`.
 - `src/gl/assets.ts`: loads the GLBs with progress, bakes node/quantization transforms, normalises each fruit (long axis on X) and finds each half's cut face so it can be choreographed.
-- `src/gl/citrus.ts`: upgrades the scans' PBR materials to `MeshPhysicalMaterial`, keeping every original map, and adds procedural oil-gland micro-relief for macro shots plus juice-vesicle glints and a soft flesh glow on cut pulp. Also the transmissive water/juice droplet material.
+- `src/gl/citrus.ts`: re-skins the scans with stock PBR materials (no custom shaders, which took seconds to compile on first sight) and the juice droplet material.
 - `src/gl/HeroLime.tsx`, `Halves.tsx`, `CitrusWorld.tsx`, `Atmosphere.tsx`: the scenes, lighting rig, dust and light shafts.
-- `src/gl/Experience.tsx`: lazy-loaded R3F canvas, camera rig, adaptive DPR, texture upload and shader precompilation before the preloader releases.
+- `src/gl/Experience.tsx`: lazy-loaded R3F canvas, camera rig, fixed pixel ratio, and a warm-up that uploads textures and draws every hidden object once before the preloader releases, so no scroll position stalls on first sight.

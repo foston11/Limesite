@@ -19,7 +19,7 @@ export function startSmoothScroll() {
     return () => {};
   }
 
-  lenis = new Lenis({ lerp: 0.05, wheelMultiplier: 0.75, touchMultiplier: 1.2 });
+  lenis = new Lenis({ lerp: 0.11, wheelMultiplier: 0.9, touchMultiplier: 1.4 });
   lenis.on('scroll', ScrollTrigger.update);
   const raf = (time: number) => lenis?.raf(time * 1000);
   gsap.ticker.add(raf);

@@ -6,12 +6,11 @@ import { makeCitrus } from './citrus';
 import { stage, fx, runtime, pointer } from '../lib/stage';
 import { additive } from './Atmosphere';
 
-type Kind = 'wedge' | 'limeB' | 'limeC' | 'lime' | 'half';
+type Kind = 'wedge' | 'limeB' | 'limeC' | 'half';
 const KINDS: { kind: Kind; w: number; s: [number, number] }[] = [
   { kind: 'wedge', w: 0.36, s: [0.55, 0.9] },
-  { kind: 'limeB', w: 0.19, s: [0.55, 0.85] },
-  { kind: 'limeC', w: 0.17, s: [0.55, 0.85] },
-  { kind: 'lime', w: 0.12, s: [0.6, 0.9] },
+  { kind: 'limeB', w: 0.26, s: [0.55, 0.85] },
+  { kind: 'limeC', w: 0.22, s: [0.55, 0.85] },
   { kind: 'half', w: 0.16, s: [0.55, 0.8] },
 ];
 
@@ -39,30 +38,28 @@ const ease = (x: number) => x * x * (3 - 2 * x);
  */
 export default function CitrusWorld({ a }: { a: Assets }) {
   const camera = useThree((s) => s.camera);
-  const N = runtime.lowPower ? 30 : 56;
+  const N = runtime.lowPower ? 44 : 84;
 
   const mats = useMemo(
     () => ({
-      wedge: makeCitrus(a.wedge.material, { plain: true, clearcoat: 0.5, clearcoatRoughness: 0.2 }),
-      limeB: makeCitrus(a.limeB.material, { plain: true, clearcoat: 0.25 }),
-      limeC: makeCitrus(a.limeC.material, { plain: true, clearcoat: 0.25 }),
-      lime: makeCitrus(a.lime.material, { plain: true, clearcoat: 0.25 }),
-      half: makeCitrus(a.halfB.material, { plain: true, clearcoat: 0.4, clearcoatRoughness: 0.2 }),
+      wedge: makeCitrus(a.wedge.material, { clearcoat: 0.4, clearcoatRoughness: 0.25 }),
+      limeB: makeCitrus(a.lime.material),
+      limeC: makeCitrus(a.limeC.material),
+      half: makeCitrus(a.halfB.material, { tint: '#d6ef8c' }),
     }),
     [a],
   );
   const geos: Record<Kind, Part['geometry']> = {
     wedge: a.wedge.geometry,
-    limeB: a.limeB.geometry,
+    limeB: a.lime.geometry,
     limeC: a.limeC.geometry,
-    lime: a.lime.geometry,
     half: a.halfB.geometry,
   };
 
   const { items, counts } = useMemo(() => {
     let sd = 1234;
     const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
-    const counts: Record<Kind, number> = { wedge: 0, limeB: 0, limeC: 0, lime: 0, half: 0 };
+    const counts: Record<Kind, number> = { wedge: 0, limeB: 0, limeC: 0, half: 0 };
     const items: Item[] = [];
     for (let i = 0; i < N; i++) {
       let pick = rnd();
@@ -75,8 +72,8 @@ export default function CitrusWorld({ a }: { a: Assets }) {
       }
       // keep a clear tube around the camera path
       const ang = rnd() * Math.PI * 2;
-      const rad = 1.9 + Math.pow(rnd(), 0.8) * 7.5;
-      const z = 3.5 - (i / N) * 34 + (rnd() - 0.5) * 2.5;
+      const rad = 1.8 + Math.pow(rnd(), 1.1) * 5.2;
+      const z = 3.5 - (i / N) * 31 + (rnd() - 0.5) * 2.5;
       items.push({
         kind: k.kind,
         slot: counts[k.kind]++,

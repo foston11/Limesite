@@ -49,7 +49,6 @@ export function FinaleCopy() {
 }
 
 const CREDITS = [
-  { t: 'Meerschaum Digital', u: 'https://sketchfab.com/3d-models/lime-game-ready-2k-pbr-d879c2985526427b96a39733dc2a075c' },
   { t: 'DigitalSouls', u: 'https://sketchfab.com/3d-models/green-limes-54c4941347d441a7b3ec8341491382ef' },
   { t: 'LordCinn', u: 'https://sketchfab.com/3d-models/limes-should-be-free-ff79de6334604137adef2d0ddde70991' },
 ];

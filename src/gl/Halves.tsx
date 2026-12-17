@@ -12,8 +12,8 @@ export default function Halves({ a, droplet }: { a: Assets; droplet: THREE.Mater
   const root = useRef<THREE.Group>(null);
   const A = useRef<THREE.Mesh>(null);
   const B = useRef<THREE.Mesh>(null);
-  const matA = useMemo(() => makeCitrus(a.halfA.material, { pulp: true, pores: 0.0035, poreFreq: 34, clearcoat: 0.75, clearcoatRoughness: 0.18 }), [a]);
-  const matB = useMemo(() => makeCitrus(a.halfB.material, { pulp: true, pores: 0.003, poreFreq: 34, clearcoat: 0.75, clearcoatRoughness: 0.18 }), [a]);
+  const matA = useMemo(() => makeCitrus(a.halfA.material, { glow: true, tint: '#d6ef8c' }), [a]);
+  const matB = useMemo(() => makeCitrus(a.halfB.material, { glow: true, tint: '#d6ef8c' }), [a]);
   const t = useRef(0);
 
   useFrame((_, dt) => {
@@ -23,6 +23,7 @@ export default function Halves({ a, droplet }: { a: Assets; droplet: THREE.Mater
     if (!r.visible) return;
     t.current += Math.min(dt, 1 / 20) * (runtime.reducedMotion ? 0.1 : 1);
     const { split, face } = stage;
+    matA.emissiveIntensity = matB.emissiveIntensity = stage.pulpGlow * 0.4;
     r.scale.setScalar(pres * (1 + fx.press * 0.03));
     r.rotation.set(
       mix(stage.heroTilt, 0.04, face) + pointer.y * 0.05,
@@ -52,20 +53,18 @@ export default function Halves({ a, droplet }: { a: Assets; droplet: THREE.Mater
 /** Juice beads drifting in front of the pulp, a few clinging to the cut face. */
 function Juice({ droplet }: { droplet: THREE.Material }) {
   const ref = useRef<THREE.InstancedMesh>(null);
-  const count = runtime.lowPower ? 34 : 72;
+  const count = runtime.lowPower ? 22 : 40;
   const seeds = useMemo(() => {
     let s = 11;
     const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    return Array.from({ length: count }, (_, i) => {
-      const cling = i < count * 0.35;
+    return Array.from({ length: count }, () => {
       const ang = rnd() * Math.PI * 2;
-      const rad = Math.sqrt(rnd()) * (cling ? 0.92 : 1.9);
+      const rad = Math.sqrt(rnd()) * 1.9;
       return {
-        cling,
         x: Math.cos(ang) * rad,
         y: Math.sin(ang) * rad * 0.75,
-        z: cling ? 0.006 : 0.12 + rnd() * 1.0,
-        r: cling ? 0.012 + Math.pow(rnd(), 2.5) * 0.045 : 0.01 + Math.pow(rnd(), 3) * 0.06,
+        z: 0.12 + rnd() * 1.0,
+        r: 0.008 + Math.pow(rnd(), 3) * 0.04,
         ph: rnd() * 100,
         sp: 0.15 + rnd() * 0.35,
       };
@@ -85,21 +84,15 @@ function Juice({ droplet }: { droplet: THREE.Material }) {
     seeds.forEach((s, i) => {
       const tt = t.current * s.sp + s.ph;
       const on = THREE.MathUtils.clamp(j * 1.5 - (i / count) * 0.5, 0, 1);
-      if (s.cling) {
-        o.position.set(s.x, s.y, s.z);
-        o.scale.set(s.r * on, s.r * on * 1.08, s.r * on * 0.38);
-        o.rotation.set(0, 0, 0);
-      } else {
-        const rise = ((tt * 0.12) % 1) * 0.35;
-        o.position.set(
-          s.x * (1 + burst * 0.35) + Math.sin(tt * 0.7) * 0.06,
-          s.y * (1 + burst * 0.35) + Math.cos(tt * 0.5) * 0.05 + rise - 0.17,
-          s.z + burst * 0.25,
-        );
-        const wob = 1 + Math.sin(tt * 3.1) * 0.06;
-        o.scale.set(s.r * on * wob, (s.r * on) / wob, s.r * on);
-        o.rotation.set(tt * 0.3, tt * 0.2, 0);
-      }
+      const rise = ((tt * 0.12) % 1) * 0.35;
+      o.position.set(
+        s.x * (1 + burst * 0.35) + Math.sin(tt * 0.7) * 0.06,
+        s.y * (1 + burst * 0.35) + Math.cos(tt * 0.5) * 0.05 + rise - 0.17,
+        s.z + burst * 0.25,
+      );
+      const wob = 1 + Math.sin(tt * 3.1) * 0.06;
+      o.scale.set(s.r * on * wob, (s.r * on) / wob, s.r * on);
+      o.rotation.set(tt * 0.3, tt * 0.2, 0);
       o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
     });
