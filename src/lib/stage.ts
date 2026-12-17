@@ -77,6 +77,7 @@ export const runtime = {
   ready: false,
   loaded: 0, // asset bytes progress 0..1
   fit: 1, // portrait camera pull-back factor (set by the camera rig)
+  heroRot: { x: 0, y: 0, z: 0 }, // live orientation of the whole lime, so the cut halves can start exactly in its pose
 };
 
 /** Direct-manipulation state: written by pointer input, read by WebGL and DOM each frame. */

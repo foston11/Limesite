@@ -8,6 +8,15 @@ export type CitrusOpts = {
   glow?: boolean;
   /** multiplies the albedo, used to grade pale flesh toward living green */
   tint?: string;
+  /** scales the normal map: deeper oil-gland pitting reads as real peel */
+  normalScale?: number;
+  /** reuse the normal map on the clearcoat so the glaze breaks up over every pore */
+  coatPits?: boolean;
+  /** waxy bloom of a fresh peel */
+  sheen?: number;
+  sheenColor?: string;
+  /** faint self-illumination from the albedo: stands in for light scattering through the rind */
+  sss?: number;
 };
 
 /**
@@ -20,7 +29,7 @@ export function makeCitrus(src: THREE.MeshStandardMaterial, o: CitrusOpts = {}) 
   const base = {
     map: src.map,
     normalMap: src.normalMap,
-    normalScale: src.normalScale.clone(),
+    normalScale: src.normalScale.clone().multiplyScalar(o.normalScale ?? 1),
     roughnessMap: src.roughnessMap,
     roughness: src.roughness,
     aoMap: src.aoMap,
@@ -29,8 +38,20 @@ export function makeCitrus(src: THREE.MeshStandardMaterial, o: CitrusOpts = {}) 
     color: new THREE.Color(o.tint ?? '#ffffff'),
   };
   const m = o.clearcoat
-    ? new THREE.MeshPhysicalMaterial({ ...base, clearcoat: o.clearcoat, clearcoatRoughness: o.clearcoatRoughness ?? 0.3, ior: 1.45 })
+    ? new THREE.MeshPhysicalMaterial({ ...base, clearcoat: o.clearcoat, clearcoatRoughness: o.clearcoatRoughness ?? 0.3,
+        clearcoatNormalMap: o.coatPits ? src.normalMap : null,
+        clearcoatNormalScale: base.normalScale.clone().multiplyScalar(0.8),
+        sheen: o.sheen ?? 0,
+        sheenColor: new THREE.Color(o.sheenColor ?? '#ffffff'),
+        sheenRoughness: 0.55,
+        ior: 1.45,
+      })
     : new THREE.MeshStandardMaterial(base);
+  if (o.sss) {
+    m.emissive = new THREE.Color('#9fd23a');
+    m.emissiveMap = src.map;
+    m.emissiveIntensity = o.sss;
+  }
   if (o.glow) {
     m.emissive = new THREE.Color('#ffffff');
     m.emissiveMap = src.map;
